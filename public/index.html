@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VoiceLink</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:'Noto Sans TC',-apple-system,sans-serif;
+    background:#07071a;
+    color:#e2e0ec;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:hidden;
+  }
+  body::before{
+    content:'';position:fixed;inset:0;pointer-events:none;
+    background:
+      radial-gradient(ellipse at 30% 20%,rgba(255,107,107,.06) 0%,transparent 50%),
+      radial-gradient(ellipse at 70% 80%,rgba(130,100,255,.05) 0%,transparent 50%);
+  }
+
+  .app{
+    width:100%;max-width:400px;padding:24px;text-align:center;position:relative;
+  }
+
+  /* Header */
+  .logo{font-size:32px;font-weight:900;margin-bottom:6px;
+    background:linear-gradient(135deg,#FF6B6B,#C084FC);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .stats{font-size:13px;color:rgba(255,255,255,.3);margin-bottom:40px}
+  .stats span{color:#69DB7C;font-weight:700}
+
+  /* Screens */
+  .screen{display:none;flex-direction:column;align-items:center}
+  .screen.active{display:flex}
+
+  /* ─ Idle ─ */
+  .big-btn{
+    width:180px;height:180px;border-radius:50%;border:none;cursor:pointer;
+    background:linear-gradient(135deg,#FF6B6B,#FF8E53);
+    color:#fff;font-size:20px;font-weight:900;font-family:inherit;
+    box-shadow:0 0 60px rgba(255,107,107,.25);
+    transition:transform .15s,box-shadow .15s;
+    position:relative;
+  }
+  .big-btn:active{transform:scale(.93)}
+  .big-btn:hover{box-shadow:0 0 80px rgba(255,107,107,.35)}
+  .big-btn-sub{font-size:13px;color:rgba(255,255,255,.35);margin-top:20px}
+
+  /* ─ Searching ─ */
+  .search-ring{
+    width:160px;height:160px;border-radius:50%;
+    border:3px solid #FF6B6B;
+    display:flex;align-items:center;justify-content:center;
+    font-size:48px;
+    animation:ring-pulse 2s ease-out infinite;
+    position:relative;
+  }
+  .search-ring::before,.search-ring::after{
+    content:'';position:absolute;inset:-14px;border-radius:50%;
+    border:2px solid rgba(255,107,107,.15);
+    animation:ring-pulse 2s ease-out infinite .6s;
+  }
+  .search-ring::after{inset:-28px;animation-delay:1.2s;border-color:rgba(255,107,107,.08)}
+  .search-text{font-size:20px;font-weight:800;margin-top:24px}
+  .search-sub{font-size:13px;color:rgba(255,255,255,.3);margin:8px 0 28px}
+  .cancel-btn{
+    padding:12px 36px;border-radius:14px;border:1px solid rgba(255,107,107,.25);
+    background:rgba(255,107,107,.08);color:#FF8E8E;font-size:14px;font-weight:700;
+    cursor:pointer;font-family:inherit;transition:all .2s;
+  }
+  .cancel-btn:active{transform:scale(.95)}
+
+  /* ─ Call ─ */
+  .call-dot{
+    width:10px;height:10px;border-radius:50%;background:#69DB7C;
+    display:inline-block;margin-right:6px;
+    animation:blink 1.5s infinite;
+  }
+  .call-status{font-size:13px;color:#69DB7C;letter-spacing:2px;margin-bottom:16px}
+  .call-avatar{
+    width:100px;height:100px;border-radius:50%;
+    background:linear-gradient(135deg,#C084FC,#818CF8);
+    display:flex;align-items:center;justify-content:center;
+    font-size:44px;
+    box-shadow:0 0 50px rgba(192,132,252,.2);
+    margin-bottom:16px;
+  }
+  .call-label{font-size:13px;color:rgba(255,255,255,.3);margin-bottom:4px}
+  .call-timer{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums;margin-bottom:32px}
+
+  .call-btns{display:flex;gap:20px;align-items:center}
+  .ctrl{
+    width:60px;height:60px;border-radius:50%;border:none;cursor:pointer;
+    font-size:24px;display:flex;align-items:center;justify-content:center;
+    transition:transform .15s;
+  }
+  .ctrl:active{transform:scale(.88)}
+  .ctrl-mute{background:rgba(255,255,255,.08);color:#fff}
+  .ctrl-mute.muted{background:rgba(255,107,107,.2);color:#FF6B6B}
+  .ctrl-end{
+    width:72px;height:72px;font-size:28px;
+    background:#FF6B6B;color:#fff;
+    box-shadow:0 4px 30px rgba(255,107,107,.35);
+  }
+  .ctrl-next{background:rgba(105,219,124,.12);color:#69DB7C}
+
+  .next-label{font-size:12px;color:rgba(255,255,255,.25);margin-top:16px}
+
+  @keyframes ring-pulse{
+    0%{box-shadow:0 0 0 0 rgba(255,107,107,.25)}
+    100%{box-shadow:0 0 0 35px rgba(255,107,107,0)}
+  }
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="logo">🎙 VoiceLink</div>
+  <div class="stats">
+    <span id="online">0</span> 人在線　·　<span id="waiting">0</span> 人等待配對
+  </div>
+
+  <!-- IDLE -->
+  <div id="idle" class="screen active">
+    <button class="big-btn" onclick="findMatch()">開始配對</button>
+    <div class="big-btn-sub">點擊開始隨機語音配對</div>
+  </div>
+
+  <!-- SEARCHING -->
+  <div id="searching" class="screen">
+    <div class="search-ring">🔍</div>
+    <div class="search-text">配對中...</div>
+    <div class="search-sub">正在尋找語音夥伴</div>
+    <button class="cancel-btn" onclick="cancel()">取消</button>
+  </div>
+
+  <!-- IN CALL -->
+  <div id="call" class="screen">
+    <div class="call-status"><span class="call-dot"></span>通話中</div>
+    <div class="call-avatar">🎧</div>
+    <div class="call-label">通話時間</div>
+    <div class="call-timer" id="timer">00:00</div>
+    <div class="call-btns">
+      <button class="ctrl ctrl-mute" id="muteBtn" onclick="toggleMute()">🎤</button>
+      <button class="ctrl ctrl-end" onclick="hangUp()">✕</button>
+      <button class="ctrl ctrl-next" onclick="next()">⏭</button>
+    </div>
+    <div class="next-label">下一位</div>
+  </div>
+</div>
+
+<script>
+let ws, myId, isMuted = false, localStream = null, pc = null;
+let timerStart, timerInterval;
+
+// ─── UI ───
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startTimer() {
+  timerStart = Date.now();
+  timerInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - timerStart) / 1000);
+    document.getElementById('timer').textContent =
+      String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  }, 1000);
+}
+function stopTimer() { clearInterval(timerInterval); document.getElementById('timer').textContent = '00:00'; }
+
+// ─── WebSocket ───
+function connect() {
+  const p = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${p}://${location.host}`);
+  ws.onopen = () => {};
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onmessage = e => handle(JSON.parse(e.data));
+}
+function wsSend(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function handle(msg) {
+  switch (msg.type) {
+    case 'welcome':
+      myId = msg.userId;
+      document.getElementById('online').textContent = msg.online;
+      break;
+    case 'stats':
+      document.getElementById('online').textContent = msg.online;
+      document.getElementById('waiting').textContent = msg.waiting;
+      break;
+    case 'queued':
+      show('searching');
+      break;
+    case 'cancelled':
+      show('idle');
+      break;
+    case 'matched':
+      show('call');
+      startTimer();
+      startRTC(msg.partnerId, msg.isInitiator);
+      break;
+    case 'partner-left':
+      cleanup();
+      show('idle');
+      break;
+    case 'call-ended':
+      cleanup();
+      show('idle');
+      break;
+    case 'offer': handleOffer(msg); break;
+    case 'answer': handleAnswer(msg); break;
+    case 'ice-candidate': handleIce(msg); break;
+  }
+}
+
+// ─── WebRTC ───
+const rtcCfg = { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+]};
+
+async function getMic() {
+  if (localStream) return localStream;
+  localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return localStream;
+}
+
+async function startRTC(peerId, initiator) {
+  const stream = await getMic();
+  pc = new RTCPeerConnection(rtcCfg);
+  stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+  pc.ontrack = e => {
+    const a = document.createElement('audio');
+    a.srcObject = e.streams[0];
+    a.autoplay = true;
+    a.id = 'remoteAudio';
+    document.body.appendChild(a);
+  };
+
+  pc.onicecandidate = e => {
+    if (e.candidate) wsSend({ type: 'ice-candidate', targetId: peerId, candidate: e.candidate });
+  };
+
+  if (initiator) {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    wsSend({ type: 'offer', targetId: peerId, sdp: pc.localDescription });
+  }
+}
+
+async function handleOffer(msg) {
+  const stream = await getMic();
+  pc = new RTCPeerConnection(rtcCfg);
+  stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+  pc.ontrack = e => {
+    const a = document.createElement('audio');
+    a.srcObject = e.streams[0];
+    a.autoplay = true;
+    a.id = 'remoteAudio';
+    document.body.appendChild(a);
+  };
+
+  pc.onicecandidate = e => {
+    if (e.candidate) wsSend({ type: 'ice-candidate', targetId: msg.fromId, candidate: e.candidate });
+  };
+
+  await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  wsSend({ type: 'answer', targetId: msg.fromId, sdp: pc.localDescription });
+}
+
+async function handleAnswer(msg) {
+  if (pc) await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+}
+
+async function handleIce(msg) {
+  if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch {}
+}
+
+function cleanup() {
+  stopTimer();
+  if (pc) { pc.close(); pc = null; }
+  document.querySelectorAll('#remoteAudio').forEach(a => a.remove());
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  isMuted = false;
+  const btn = document.getElementById('muteBtn');
+  btn.className = 'ctrl ctrl-mute';
+  btn.textContent = '🎤';
+}
+
+// ─── Actions ───
+function findMatch() { wsSend({ type: 'find-match' }); }
+function cancel() { wsSend({ type: 'cancel' }); }
+function hangUp() { wsSend({ type: 'hang-up' }); cleanup(); show('idle'); }
+function next() { wsSend({ type: 'hang-up' }); cleanup(); wsSend({ type: 'find-match' }); }
+
+function toggleMute() {
+  isMuted = !isMuted;
+  if (localStream) localStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
+  const btn = document.getElementById('muteBtn');
+  btn.className = 'ctrl ctrl-mute' + (isMuted ? ' muted' : '');
+  btn.textContent = isMuted ? '🔇' : '🎤';
+}
+
+connect();
+</script>
+</body>
+</html>
